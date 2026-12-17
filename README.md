@@ -2,6 +2,10 @@
 
 这是一个不修改 Folia 核心代码的模组。它在 `127.0.0.1` 上启动一个仅供本机访问的 OpenAI 兼容接口，把 Folia 的 AI 请求转交给 WorkBuddy 中国版或国际版，并自动接管 Folia 原生的 AI 服务设置。
 
+## 来源与改造说明
+
+本项目基于 [Magpie 社区插件仓库](https://github.com/magpie-community/plugins) 中的 WorkBuddy 插件改造而来，原插件目录为 [`packages/workbuddy`](https://github.com/magpie-community/plugins/tree/29812460fe11b9988ee32d4d8d744907ab271f2d/packages/workbuddy)。上游来源固定为提交 `29812460fe11b9988ee32d4d8d744907ab271f2d`，原实现按 MIT 许可证分发。本项目在其基础上增加了本机网关、Folia AI 设置接管、PC 与安卓适配以及模组设置界面；第三方来源与许可证全文见 `vendor/NOTICE.md` 和 `vendor/LICENSE.magpie-plugins`。
+
 ## 为什么是“本机网关”
 
 Folia 当前没有把内置 AI 请求直接交给模组的公开钩子；但“OpenAI 兼容/自定义”设置允许填写自定义 API 地址和密钥。因此模组采用下面的结构：
