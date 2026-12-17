@@ -1,0 +1,17 @@
+{
+  "folium": 1,
+  "id": "workbuddy-bridge",
+  "name": "WorkBuddy 本机网关",
+  "version": "0.4.0",
+  "author": "whycf",
+  "description": "自动接管 Folia 的 AI 服务，并通过本机网关把账号或 API Key 连接到 WorkBuddy。注意：可能导致账号封禁风险，后果由使用者自行承担；手机端仅保证兼容 whycfawa-folia-android，其他移动版兼容性未知。",
+  "preview": "preview.jpg",
+  "repository": "https://github.com/RemnantCloudGodofWar/folia-workbuddy-bridge",
+  "bugs": "https://github.com/RemnantCloudGodofWar/folia-workbuddy-bridge/issues",
+  "main": "main.cjs",
+  "client": "client.mjs",
+  "permissions": [
+    "filesystem.data"
+  ],
+  "folia": ">=0.7.22"
+}
