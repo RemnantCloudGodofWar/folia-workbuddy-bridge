@@ -11,7 +11,6 @@ const {
     normalizeConfig,
 } = require('./src/provider.cjs');
 const { startGatewayServer } = require('./src/server.cjs');
-const { createUpstreamFetch } = require('./src/upstream-fetch.cjs');
 
 let electronModule = null;
 try {
@@ -29,15 +28,10 @@ module.exports = async function activate(api) {
     let disposing = false;
 
     const readConfig = () => ({ ...config });
-    const upstreamFetch = createUpstreamFetch({
-        getElectron: () => electronModule,
-        readConfig,
-    });
     const provider = new WorkBuddyProvider({
         api,
         readConfig,
         vendorFile: path.join(__dirname, 'vendor', 'workbuddy.mjs'),
-        fetchImpl: upstreamFetch,
         onLoginState: (record) => api.rpc.send('login-state', record),
     });
     await provider.init();
@@ -47,7 +41,6 @@ module.exports = async function activate(api) {
             provider,
             readConfig,
             readToken: () => config.token,
-            readBridgeToken: () => config.bridgeToken,
             preferredPort: config.port,
             onError: (error) => {
                 api.log.warn('[workbuddy-bridge] 本机网关请求失败', {
@@ -69,17 +62,10 @@ module.exports = async function activate(api) {
             site: config.site,
             siteName: SITE_DEFS[config.site].name,
             authMode: config.authMode,
-            model: config.model,
-            temperature: config.temperature,
             reasoningEffort: config.reasoningEffort,
-            stream: config.stream,
-            systemProxy: config.systemProxy,
             requestedPort: config.port,
             port: gateway?.port || 0,
             endpoint: gateway?.url || '',
-            bridgeEndpoint: gateway
-                ? `${gateway.origin}/bridge/${encodeURIComponent(config.bridgeToken)}/v1`
-                : '',
             localKey: config.token,
             apiKeyUrl: SITE_DEFS[config.site].apiKeyUrl,
             auth,
@@ -97,22 +83,12 @@ module.exports = async function activate(api) {
     api.rpc.handle('status', status);
     api.rpc.handle('update-config', async (patch) => {
         const input = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {};
-        const previousSite = config.site;
         const candidate = { ...config };
         if (Object.hasOwn(input, 'site')) candidate.site = input.site;
         if (Object.hasOwn(input, 'authMode')) candidate.authMode = input.authMode;
-        if (Object.hasOwn(input, 'model')) candidate.model = input.model;
-        if (Object.hasOwn(input, 'temperature')) candidate.temperature = input.temperature;
         if (Object.hasOwn(input, 'reasoningEffort')) candidate.reasoningEffort = input.reasoningEffort;
-        if (Object.hasOwn(input, 'stream')) candidate.stream = input.stream;
-        if (Object.hasOwn(input, 'systemProxy')) candidate.systemProxy = input.systemProxy;
         if (Object.hasOwn(input, 'port')) candidate.port = input.port;
-        const nextSite = Object.hasOwn(SITE_DEFS, candidate.site) ? candidate.site : previousSite;
-        if (nextSite !== previousSite
-            && (!Object.hasOwn(input, 'model') || candidate.model === SITE_DEFS[previousSite].defaultModel)) {
-            candidate.model = SITE_DEFS[nextSite].defaultModel;
-        }
-        const next = normalizeConfig(candidate, config.token, config.bridgeToken);
+        const next = normalizeConfig(candidate, config.token);
         const portChanged = next.port !== config.port;
         config = next;
         await api.storage.set('config', config);
@@ -178,15 +154,12 @@ module.exports = async function activate(api) {
     api.rpc.handle('cancel-login', async (loginId) => ({
         cancelled: provider.cancelLogin(loginId),
     }));
-    api.rpc.handle('models', async () => provider.listModels(config.site));
-    api.rpc.handle('models-detailed', async () => provider.listModelsDetailed(config.site));
-    api.rpc.handle('test', async () => provider.test(config.site, config.model));
+    api.rpc.handle('test', async () => provider.test(config.site));
     api.rpc.handle('rotate-token', async () => {
         config = normalizeConfig({
             ...config,
             token: '',
-            bridgeToken: '',
-        }, '', '');
+        }, '');
         await api.storage.set('config', config);
         return status();
     });

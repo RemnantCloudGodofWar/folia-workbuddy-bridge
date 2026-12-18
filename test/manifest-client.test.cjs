@@ -61,10 +61,13 @@ test('manifest is Folium 1 compatible and the client declares every secret it us
     const settings = registered.settings;
     assert.deepEqual(
         settings.filter((setting) => setting.type === 'secret').map((setting) => setting.key).sort(),
-        ['apiKeyAi', 'apiKeyCn', 'sessionAi', 'sessionCn'],
+        ['sessionAi', 'sessionCn'],
     );
-    for (const key of ['site', 'authMode', 'model', 'temperature', 'stream', 'systemProxy', 'port']) {
+    for (const key of ['site', 'authMode', 'reasoningEffort', 'port']) {
         assert.ok(settings.some((setting) => setting.key === key && setting.type !== 'secret'));
+    }
+    for (const key of ['model', 'temperature', 'stream', 'systemProxy']) {
+        assert.equal(settings.some((setting) => setting.key === key), false);
     }
     assert.equal(typeof registered.settingsPanel, 'function');
 });

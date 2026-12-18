@@ -10,7 +10,6 @@ const { startGatewayServer } = require('../src/server.cjs');
 
 const vendorFile = path.join(__dirname, '..', 'vendor', 'workbuddy.mjs');
 const LOCAL_KEY = 'gateway-key-123456789012345678901234';
-const BRIDGE_KEY = 'bridge-key-123456789012345678901234';
 
 const freePort = () => new Promise((resolve, reject) => {
     const server = http.createServer();
@@ -44,10 +43,8 @@ test('loopback gateway authenticates, lists models and forwards both response mo
     const config = normalizeConfig({
         site: 'workbuddy',
         authMode: 'apiKey',
-        model: 'deepseek-v4.1-flash',
         port,
         token: LOCAL_KEY,
-        bridgeToken: BRIDGE_KEY,
     });
     const secrets = new Map([['apiKeyCn', 'sk-workbuddy-test-12345678']]);
     const provider = new WorkBuddyProvider({
@@ -91,7 +88,6 @@ test('loopback gateway authenticates, lists models and forwards both response mo
         provider,
         readConfig: () => config,
         readToken: () => config.token,
-        readBridgeToken: () => config.bridgeToken,
         preferredPort: port,
     });
     t.after(async () => {
@@ -131,6 +127,7 @@ test('loopback gateway authenticates, lists models and forwards both response mo
             body: JSON.stringify({
                 model: 'deepseek-v4.1-flash',
                 stream: false,
+                temperature: 0.2,
                 messages: [{ role: 'user', content: 'hello' }],
             }),
         });
@@ -142,7 +139,7 @@ test('loopback gateway authenticates, lists models and forwards both response mo
         const upstream = upstreamRequests.at(-1);
         assert.equal(upstream.url, 'https://copilot.tencent.com/v2/chat/completions');
         assert.equal(upstream.body.stream, true);
-        assert.equal(upstream.body.temperature, 0.7);
+        assert.equal(upstream.body.temperature, 0.2);
         assert.equal(upstream.headers.authorization, 'Bearer sk-workbuddy-test-12345678');
         assert.equal(upstream.headers['x-api-key'], 'sk-workbuddy-test-12345678');
         assert.equal(upstream.headers['x-user-id'], 'anonymous_12345678');
@@ -169,45 +166,23 @@ test('loopback gateway authenticates, lists models and forwards both response mo
         assert.match(text, /\[DONE\]/);
     });
 
-    await t.test('bridge JSON mode ignores a client stream request', async () => {
-        config.stream = false;
-        const response = await realFetch(
-            `${gateway.url.replace(/\/v1$/, `/bridge/${BRIDGE_KEY}/v1`)}/chat/completions`,
-            {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                    model: 'deepseek-v4.1-flash',
-                    stream: true,
-                    messages: [{ role: 'user', content: 'hello' }],
-                }),
+    await t.test('there is no bridge route and the user controls streaming', async () => {
+        const denied = await realFetch(`${gateway.url.replace(/\/v1$/, '')}/bridge/test/v1/models`);
+        assert.equal(denied.status, 401);
+        const streamed = await realFetch(`${gateway.url}/chat/completions`, {
+            method: 'POST',
+            headers: {
+                authorization: `Bearer ${LOCAL_KEY}`,
+                'content-type': 'application/json',
             },
-        );
-        assert.equal(response.status, 200);
-        assert.match(response.headers.get('content-type'), /application\/json/);
-        const body = await response.json();
-        assert.equal(body.choices[0].message.content, 'OK');
-    });
-
-    await t.test('bridge SSE mode ignores a client JSON request', async () => {
-        config.stream = true;
-        const response = await realFetch(
-            `${gateway.url.replace(/\/v1$/, `/bridge/${BRIDGE_KEY}/v1`)}/chat/completions`,
-            {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({
-                    model: 'deepseek-v4.1-flash',
-                    stream: false,
-                    messages: [{ role: 'user', content: 'hello' }],
-                }),
-            },
-        );
-        assert.equal(response.status, 200);
-        assert.match(response.headers.get('content-type'), /text\/event-stream/);
-        const text = await response.text();
-        assert.match(text, /"content":"OK"/);
-        assert.match(text, /\[DONE\]/);
+            body: JSON.stringify({
+                model: 'deepseek-v4.1-flash',
+                stream: true,
+                messages: [{ role: 'user', content: 'hello' }],
+            }),
+        });
+        assert.equal(streamed.status, 200);
+        assert.match(streamed.headers.get('content-type'), /text\/event-stream/);
     });
 
     await t.test('records upstream body and gateway timings for a folded response', async () => {

@@ -166,7 +166,7 @@ async function listenWithFallback(server, preferredPort) {
     throw lastError || new Error('没有可用的本地端口');
 }
 
-async function startGatewayServer({ provider, readConfig, readToken, readBridgeToken, preferredPort, onError }) {
+async function startGatewayServer({ provider, readConfig, readToken, preferredPort, onError }) {
     const log = typeof globalThis.__workBuddyBridgeLog === 'object'
         && globalThis.__workBuddyBridgeLog
         ? globalThis.__workBuddyBridgeLog
@@ -185,7 +185,6 @@ async function startGatewayServer({ provider, readConfig, readToken, readBridgeT
             const rawUrl = req.url || '/';
             const url = new URL(rawUrl, 'http://127.0.0.1');
             let path = url.pathname.replace(/\/+$/, '') || '/';
-            let bridgeRequest = false;
             if (req.method === 'OPTIONS') {
                 res.writeHead(204, baseHeaders());
                 res.end();
@@ -195,14 +194,7 @@ async function startGatewayServer({ provider, readConfig, readToken, readBridgeT
                 sendJson(res, 200, { ok: true, service: 'folia-workbuddy-bridge' });
                 return;
             }
-            const bridge = /^\/bridge\/([^/]+)\/v1(?:\/(.*))?$/.exec(path);
-            if (bridge) {
-                if (!constantTimeEqual(bridge[1], readBridgeToken?.() || '')) {
-                    throw new HttpError(404, '本机网关没有这个接口', 'not_found');
-                }
-                bridgeRequest = true;
-                path = bridge[2] ? `/v1/${bridge[2]}` : '/v1';
-            } else if (!constantTimeEqual(requestToken(req), readToken())) {
+            if (!constantTimeEqual(requestToken(req), readToken())) {
                 throw new HttpError(401, '本机网关密钥不正确', 'invalid_gateway_token', 'authentication_error');
             }
             const config = readConfig();
@@ -224,7 +216,7 @@ async function startGatewayServer({ provider, readConfig, readToken, readBridgeT
             if (req.method === 'POST' && (path === '/v1/chat/completions' || path === '/chat/completions')) {
                 const body = await readJsonBody(req);
                 mark('body');
-                const wantsStream = bridgeRequest ? config.stream === true : body.stream === true;
+                const wantsStream = body.stream === true;
                 const response = await provider.forwardChat(config.site, body, {
                     signal: controller.signal,
                 });

@@ -28,10 +28,12 @@ const SITE_DEFS = Object.freeze({
 
 const AUTH_MODES = new Set(['account', 'apiKey']);
 const REASONING_EFFORTS = new Set(['off', 'auto', 'none', 'minimal', 'low', 'medium', 'high', 'max']);
-const DEFAULT_TEMPERATURE = 0.7;
 const SECRET_NAMES = Object.freeze({
     session: Object.freeze({ workbuddy: 'sessionCn', 'workbuddy-ai': 'sessionAi' }),
-    apiKey: Object.freeze({ workbuddy: 'apiKeyCn', 'workbuddy-ai': 'apiKeyAi' }),
+});
+const LEGACY_API_KEY_SECRETS = Object.freeze({
+    workbuddy: 'apiKeyCn',
+    'workbuddy-ai': 'apiKeyAi',
 });
 
 class ProviderError extends Error {
@@ -59,21 +61,13 @@ const normalizeToken = (value, fallback = '') => (
         : fallback || crypto.randomBytes(24).toString('base64url')
 );
 
-const normalizeTemperature = (value) => {
-    if (value === '' || value === null || value === undefined) return DEFAULT_TEMPERATURE;
-    const number = Number(value);
-    return Number.isFinite(number) && number >= 0 && number <= 2
-        ? number
-        : DEFAULT_TEMPERATURE;
-};
-
 // 思考强度：off=不做推理（等同直连 API，最快）；auto=沿用 WorkBuddy 客户端默认（会思考）；
 // 其它值作为显式 reasoning_effort 透传。
 const normalizeReasoning = (value) => (
     typeof value === 'string' && REASONING_EFFORTS.has(value) ? value : 'off'
 );
 
-const normalizeConfig = (raw, fallbackToken = '', fallbackBridgeToken = '') => {
+const normalizeConfig = (raw, fallbackToken = '') => {
     const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     const site = Object.hasOwn(SITE_DEFS, source.site) ? source.site : 'workbuddy';
     const authMode = AUTH_MODES.has(source.authMode) ? source.authMode : 'account';
@@ -84,14 +78,9 @@ const normalizeConfig = (raw, fallbackToken = '', fallbackBridgeToken = '') => {
     return {
         site,
         authMode,
-        model: normalizeModel(source.model, site),
-        temperature: normalizeTemperature(source.temperature),
         reasoningEffort: normalizeReasoning(source.reasoningEffort),
-        stream: source.stream === true,
-        systemProxy: source.systemProxy === true,
         port,
         token: normalizeToken(source.token, fallbackToken),
-        bridgeToken: normalizeToken(source.bridgeToken, fallbackBridgeToken),
     };
 };
 
@@ -234,10 +223,18 @@ class WorkBuddyProvider {
         this.lockChains = new Map();
         this.logins = new Map();
         this.latestLoginId = null;
+        this.apiKeys = new Map();
     }
 
     async init() {
         const vendor = await import(pathToFileURL(this.vendorFile).href);
+        for (const siteId of Object.keys(SITE_DEFS)) {
+            const legacyName = LEGACY_API_KEY_SECRETS[siteId];
+            const legacyKey = (await this.readSecret(legacyName)).trim();
+            if (!legacyKey) continue;
+            this.apiKeys.set(siteId, legacyKey);
+            await this.writeSecret(legacyName, '');
+        }
         for (const siteId of Object.keys(SITE_DEFS)) {
             const plugin = siteId === 'workbuddy'
                 ? vendor.WorkBuddyAuthPlugin
@@ -317,7 +314,7 @@ class WorkBuddyProvider {
     async getAuth(siteId) {
         const config = await this.readConfig();
         if (config.authMode === 'apiKey') {
-            const key = (await this.readSecret(SECRET_NAMES.apiKey[siteId])).trim();
+            const key = String(this.apiKeys.get(siteId) || '').trim();
             return key ? { type: 'api', key } : null;
         }
         const session = await this.readOAuth(siteId);
@@ -331,7 +328,8 @@ class WorkBuddyProvider {
         if (value.length > 4096) {
             throw new ProviderError('WorkBuddy API Key 过长', { code: 'api_key_too_long' });
         }
-        await this.writeSecret(SECRET_NAMES.apiKey[siteId], value);
+        if (value) this.apiKeys.set(siteId, value);
+        else this.apiKeys.delete(siteId);
     }
 
     async clearOAuth(siteId) {
@@ -347,8 +345,12 @@ class WorkBuddyProvider {
     async accountStatus(siteId) {
         const config = await this.readConfig();
         if (config.authMode === 'apiKey') {
-            const key = await this.readSecret(SECRET_NAMES.apiKey[siteId]);
-            return { mode: 'apiKey', configured: Boolean(key.trim()), label: key ? 'WorkBuddy API Key' : '' };
+            const key = String(this.apiKeys.get(siteId) || '').trim();
+            return {
+                mode: 'apiKey',
+                configured: Boolean(key),
+                label: key ? 'WorkBuddy API Key（仅本次运行）' : '',
+            };
         }
         const session = await this.readOAuth(siteId);
         return {
@@ -573,13 +575,12 @@ class WorkBuddyProvider {
                 { code: 'workbuddy_not_signed_in', status: 401, type: 'authentication_error' },
             );
         }
-        const config = await this.readConfig();
         const body = {
             ...inputBody,
-            model: normalizeModel(inputBody.model || config.model, siteId),
-            temperature: config.temperature,
+            model: normalizeModel(inputBody.model, siteId),
             stream: true,
         };
+        const config = await this.readConfig();
         const effort = config.reasoningEffort || 'off';
         // 思考强度由模组统一掌控，先清掉客户端自带的任何推理字段，避免冲突。
         // 注意：有的模型（如 hy4flash-free）即使不带 reasoning_effort 也会自己思考，
@@ -682,12 +683,17 @@ class WorkBuddyProvider {
     }
 
     async test(siteId, model) {
+        let testModel = typeof model === 'string' ? model.trim() : '';
+        if (!testModel) {
+            const models = await this.listModels(siteId).catch(() => []);
+            testModel = models[0]?.id || SITE_DEFS[siteId].defaultModel;
+        }
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 120_000);
         timeout.unref?.();
         try {
             const raw = await this.forwardChat(siteId, {
-                model: normalizeModel(model, siteId),
+                model: normalizeModel(testModel, siteId),
                 messages: [{ role: 'user', content: 'Reply with exactly OK.' }],
                 max_tokens: 16,
                 stream: true,
@@ -735,6 +741,7 @@ class WorkBuddyProvider {
     dispose() {
         for (const { controller } of this.logins.values()) controller.abort();
         this.logins.clear();
+        this.apiKeys.clear();
     }
 }
 

@@ -19,7 +19,7 @@ const request = (url, key) => fetch(url, {
     signal: AbortSignal.timeout(3000),
 });
 
-test('main entry persists config, applies changes, rotates its key and closes the gateway', async (t) => {
+test('main entry persists only local config, rotates its key and closes the gateway', async (t) => {
     const firstPort = await freePort();
     const secondPort = await freePort();
     const values = new Map([[
@@ -27,7 +27,6 @@ test('main entry persists config, applies changes, rotates its key and closes th
         {
             site: 'workbuddy',
             authMode: 'account',
-            model: 'deepseek-v4.1-flash',
             port: firstPort,
         },
     ]]);
@@ -35,7 +34,7 @@ test('main entry persists config, applies changes, rotates its key and closes th
     const handlers = new Map();
     const sent = [];
     const api = {
-        manifest: { version: '0.1.0' },
+        manifest: { version: '0.5.0' },
         host: {
             folia: '0.8.4',
             folium: { major: 1, minor: 7 },
@@ -79,15 +78,15 @@ test('main entry persists config, applies changes, rotates its key and closes th
 
     const initialConfig = values.get('config');
     assert.equal(initialConfig.port, firstPort);
+    assert.equal(initialConfig.reasoningEffort, 'off');
     assert.match(initialConfig.token, /^[A-Za-z0-9_-]{32,}$/);
-    assert.match(initialConfig.bridgeToken, /^[A-Za-z0-9_-]{32,}$/);
+    assert.equal(Object.hasOwn(initialConfig, 'bridgeToken'), false);
+    assert.equal(Object.hasOwn(initialConfig, 'model'), false);
+    assert.equal(Object.hasOwn(initialConfig, 'temperature'), false);
 
     const initial = await handlers.get('status')();
     assert.equal(initial.endpoint, `http://127.0.0.1:${firstPort}/v1`);
-    assert.match(
-        initial.bridgeEndpoint,
-        new RegExp(`^http://127\\.0\\.0\\.1:${firstPort}/bridge/[A-Za-z0-9_-]+/v1$`),
-    );
+    assert.equal(Object.hasOwn(initial, 'bridgeEndpoint'), false);
     assert.equal(initial.localKey, initialConfig.token);
     assert.equal(initial.auth.configured, false);
     assert.equal(await handlers.get('current-login')(), null);
@@ -95,25 +94,19 @@ test('main entry persists config, applies changes, rotates its key and closes th
     const initialHealth = initial.endpoint.replace(/\/v1$/, '/health');
     assert.equal((await request(initialHealth)).status, 200);
     assert.equal((await request(`${initial.endpoint}/models`, initial.localKey)).status, 200);
-    assert.equal((await request(`${initial.bridgeEndpoint}/models`)).status, 200);
+    assert.equal((await request(`${initial.endpoint.replace(/\/v1$/, '')}/bridge/test/v1/models`)).status, 401);
 
     const changed = await handlers.get('update-config')({
         site: 'workbuddy-ai',
         authMode: 'apiKey',
-        temperature: 0.2,
-        stream: true,
-        systemProxy: true,
+        reasoningEffort: 'high',
         port: secondPort,
     });
     assert.equal(changed.site, 'workbuddy-ai');
     assert.equal(changed.authMode, 'apiKey');
-    assert.equal(changed.model, 'default-model');
-    assert.equal(changed.temperature, 0.2);
-    assert.equal(changed.stream, true);
-    assert.equal(changed.systemProxy, true);
+    assert.equal(changed.reasoningEffort, 'high');
     assert.equal(changed.endpoint, `http://127.0.0.1:${secondPort}/v1`);
-    assert.notEqual(changed.bridgeEndpoint, initial.bridgeEndpoint);
-    assert.equal((await request(`${changed.bridgeEndpoint}/models`)).status, 200);
+    assert.equal(Object.hasOwn(changed, 'bridgeEndpoint'), false);
     assert.equal(values.get('config').port, secondPort);
 
     await assert.rejects(request(initialHealth));
@@ -121,16 +114,12 @@ test('main entry persists config, applies changes, rotates its key and closes th
     assert.equal((await request(nextHealth)).status, 200);
 
     const oldGatewayKey = changed.localKey;
-    const oldBridgeEndpoint = changed.bridgeEndpoint;
     const rotated = await handlers.get('rotate-token')();
     assert.notEqual(rotated.localKey, oldGatewayKey);
-    assert.notEqual(rotated.bridgeEndpoint, oldBridgeEndpoint);
     assert.match(rotated.localKey, /^[A-Za-z0-9_-]{32,}$/);
     assert.equal(values.get('config').token, rotated.localKey);
     assert.equal((await request(`${rotated.endpoint}/models`, oldGatewayKey)).status, 401);
     assert.equal((await request(`${rotated.endpoint}/models`, rotated.localKey)).status, 200);
-    assert.equal((await request(`${oldBridgeEndpoint}/models`)).status, 404);
-    assert.equal((await request(`${rotated.bridgeEndpoint}/models`)).status, 200);
 
     const copied = await handlers.get('copy-text')('copy-me');
     assert.deepEqual(copied, { ok: false, error: 'clipboard-unavailable' });

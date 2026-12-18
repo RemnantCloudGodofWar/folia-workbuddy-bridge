@@ -32,22 +32,13 @@ const makeProvider = ({ config, secrets = new Map(), logins = [] }) => {
 
 test('normalizeConfig supplies stable localhost defaults', () => {
     const config = normalizeConfig({}, 'a'.repeat(32));
-    assert.deepEqual({
-        ...config,
-        bridgeToken: '<generated>',
-    }, {
+    assert.deepEqual(config, {
         site: 'workbuddy',
         authMode: 'account',
-        model: 'deepseek-v4.1-flash',
-        temperature: 0.7,
         reasoningEffort: 'off',
-        stream: false,
-        systemProxy: false,
         port: 17891,
         token: 'a'.repeat(32),
-        bridgeToken: '<generated>',
     });
-    assert.match(config.bridgeToken, /^[A-Za-z0-9_-]{32,}$/);
     assert.notEqual(normalizeConfig({}).token, normalizeConfig({}).token);
 });
 
@@ -139,10 +130,7 @@ test('missing authentication and Messages-only models fail clearly', async () =>
 });
 
 test('vendor network calls stay inside the provider fetch router', async () => {
-    const config = normalizeConfig({
-        authMode: 'apiKey',
-        temperature: 0.3,
-    }, 'd'.repeat(32));
+    const config = normalizeConfig({ authMode: 'apiKey' }, 'd'.repeat(32));
     const secrets = new Map([['apiKeyCn', 'sk-direct-router-test-1234']]);
     const calls = [];
     const provider = new WorkBuddyProvider({
@@ -185,7 +173,7 @@ test('vendor network calls stay inside the provider fetch router', async () => {
         assert.equal(calls.length, 1);
         assert.equal(calls[0].url, 'https://copilot.tencent.com/v2/chat/completions');
         assert.equal(calls[0].body.stream, true);
-        assert.equal(calls[0].body.temperature, 0.3);
+        assert.equal(calls[0].body.temperature, 1.9);
     } finally {
         provider.dispose();
     }
