@@ -22,7 +22,7 @@ WorkBuddy 中国版 / 国际版
 
 ## 安装与手动接入
 
-1. 在 Folia 的“设置 → 模组”中本地安装 `folia-workbuddy-bridge-0.5.0.zip`。
+1. 在 Folia 的“设置 → 模组”中本地安装 `folia-workbuddy-bridge-0.5.1.zip`（需要 Folia 0.8.4 及以上）。
 2. 启用模组并展开它的设置区域。
 3. 选择 WorkBuddy 中国版或国际版，再选择浏览器账号或 WorkBuddy API Key。
 4. 在模组面板复制“兼容接口地址”和“网关密钥”。
@@ -83,4 +83,4 @@ npm run pack
 
 `npm run pack` 会生成可本地安装的模组 zip。安装包只包含运行所需文件；命令会同时输出文件数与 SHA-256。
 
-打包时会把 `client.mjs` 与 `main.cjs` 都写成带版本号的入口（例如 `client-0.5.0.mjs`、`main-0.5.0.cjs`），避免宿主继续复用旧模块。
+打包时会把 `client.mjs` 与 `main.cjs` 都写成带版本号的入口（例如 `client-0.5.1.mjs`、`main-0.5.1.cjs`），避免宿主继续复用旧模块。

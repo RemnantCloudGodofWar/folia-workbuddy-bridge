@@ -29,15 +29,17 @@ const readZipEntries = (archive) => {
     return entries;
 };
 
-test('manifest is Folium 1 compatible and the client declares every secret it uses', async () => {
+test('manifest targets Folium 2 and the client declares every secret it uses', async () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(projectRoot, 'mod.json'), 'utf8'));
-    assert.equal(manifest.folium, 1);
+    assert.equal(manifest.folium, 2);
     assert.match(manifest.id, /^[a-z0-9][a-z0-9-]*$/);
     assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
     assert.equal(manifest.main, 'main.cjs');
     assert.equal(manifest.client, 'client.mjs');
     assert.deepEqual(manifest.permissions, ['filesystem.data']);
-    assert.equal(manifest.folia, '>=0.7.22');
+    assert.equal(manifest.folia, '>=0.8.4');
+    assert.equal(manifest.repository, 'https://github.com/RemnantCloudGodofWar/folia-workbuddy-bridge');
+    assert.equal(manifest.bugs, 'https://github.com/RemnantCloudGodofWar/folia-workbuddy-bridge/issues');
     assert.equal(fs.statSync(path.join(projectRoot, manifest.main)).isFile(), true);
     assert.equal(fs.statSync(path.join(projectRoot, manifest.client)).isFile(), true);
 
