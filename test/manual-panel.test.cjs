@@ -6,9 +6,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const projectRoot = path.join(__dirname, '..');
-const clientSource = fs.readFileSync(path.join(projectRoot, 'client.mjs'), 'utf8');
-const mainSource = fs.readFileSync(path.join(projectRoot, 'main.cjs'), 'utf8');
-const serverSource = fs.readFileSync(path.join(projectRoot, 'src', 'server.cjs'), 'utf8');
+const modRoot = path.join(projectRoot, 'mod');
+const clientSource = fs.readFileSync(path.join(modRoot, 'client.mjs'), 'utf8');
+const mainSource = fs.readFileSync(path.join(modRoot, 'main.cjs'), 'utf8');
+const serverSource = fs.readFileSync(path.join(modRoot, 'src', 'server.cjs'), 'utf8');
 
 test('the panel only exposes manual endpoint, gateway key, login and thinking effort', () => {
     assert.match(clientSource, /manualTitle/);

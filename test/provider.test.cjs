@@ -7,9 +7,9 @@ const zlib = require('node:zlib');
 const {
     WorkBuddyProvider,
     normalizeConfig,
-} = require('../src/provider.cjs');
+} = require('../mod/src/provider.cjs');
 
-const vendorFile = path.join(__dirname, '..', 'vendor', 'workbuddy.mjs');
+const vendorFile = path.join(__dirname, '..', 'mod', 'vendor', 'workbuddy.mjs');
 
 const makeProvider = ({ config, secrets = new Map(), logins = [] }) => {
     const provider = new WorkBuddyProvider({

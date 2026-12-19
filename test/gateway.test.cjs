@@ -5,10 +5,10 @@ const assert = require('node:assert/strict');
 const http = require('node:http');
 const path = require('node:path');
 const zlib = require('node:zlib');
-const { WorkBuddyProvider, normalizeConfig } = require('../src/provider.cjs');
-const { startGatewayServer } = require('../src/server.cjs');
+const { WorkBuddyProvider, normalizeConfig } = require('../mod/src/provider.cjs');
+const { startGatewayServer } = require('../mod/src/server.cjs');
 
-const vendorFile = path.join(__dirname, '..', 'vendor', 'workbuddy.mjs');
+const vendorFile = path.join(__dirname, '..', 'mod', 'vendor', 'workbuddy.mjs');
 const LOCAL_KEY = 'gateway-key-123456789012345678901234';
 
 const freePort = () => new Promise((resolve, reject) => {

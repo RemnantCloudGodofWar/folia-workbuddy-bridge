@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { collectOpenAIChatResponse, parseSsePayloads } = require('../src/sse.cjs');
+const { collectOpenAIChatResponse, parseSsePayloads } = require('../mod/src/sse.cjs');
 
 test('parseSsePayloads keeps multiline data and ignores comments', () => {
     const payloads = parseSsePayloads(': ping\r\ndata: {"a":\r\ndata: 1}\r\n\r\ndata: [DONE]\r\n\r\n');

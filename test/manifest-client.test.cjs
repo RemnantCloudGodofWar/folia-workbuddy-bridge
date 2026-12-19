@@ -10,6 +10,7 @@ const { pathToFileURL } = require('node:url');
 const zlib = require('node:zlib');
 
 const projectRoot = path.join(__dirname, '..');
+const modRoot = path.join(projectRoot, 'mod');
 
 const readZipEntries = (archive) => {
     const entries = new Map();
@@ -30,7 +31,7 @@ const readZipEntries = (archive) => {
 };
 
 test('manifest targets Folium 2 and the client declares every secret it uses', async () => {
-    const manifest = JSON.parse(fs.readFileSync(path.join(projectRoot, 'mod.json'), 'utf8'));
+    const manifest = JSON.parse(fs.readFileSync(path.join(modRoot, 'mod.json'), 'utf8'));
     assert.equal(manifest.folium, 2);
     assert.match(manifest.id, /^[a-z0-9][a-z0-9-]*$/);
     assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
@@ -40,8 +41,8 @@ test('manifest targets Folium 2 and the client declares every secret it uses', a
     assert.equal(manifest.folia, '>=0.8.4');
     assert.equal(manifest.repository, 'https://github.com/RemnantCloudGodofWar/folia-workbuddy-bridge');
     assert.equal(manifest.bugs, 'https://github.com/RemnantCloudGodofWar/folia-workbuddy-bridge/issues');
-    assert.equal(fs.statSync(path.join(projectRoot, manifest.main)).isFile(), true);
-    assert.equal(fs.statSync(path.join(projectRoot, manifest.client)).isFile(), true);
+    assert.equal(fs.statSync(path.join(modRoot, manifest.main)).isFile(), true);
+    assert.equal(fs.statSync(path.join(modRoot, manifest.client)).isFile(), true);
 
     let registered = null;
     const folium = {
@@ -54,7 +55,7 @@ test('manifest targets Folium 2 and the client declares every secret it uses', a
             },
         },
     };
-    const client = await import(`${pathToFileURL(path.join(projectRoot, manifest.client)).href}?test=manifest`);
+    const client = await import(`${pathToFileURL(path.join(modRoot, manifest.client)).href}?test=manifest`);
     assert.equal(typeof client.default, 'function');
     client.default(folium);
 

@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
-const activate = require('../main.cjs');
+const activate = require('../mod/main.cjs');
 
 const freePort = () => new Promise((resolve, reject) => {
     const server = http.createServer();

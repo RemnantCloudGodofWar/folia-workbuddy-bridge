@@ -12,8 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const modRoot = path.join(projectRoot, 'mod');
 const packageJson = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
-const manifest = JSON.parse(readFileSync(path.join(projectRoot, 'mod.json'), 'utf8'));
+const manifest = JSON.parse(readFileSync(path.join(modRoot, 'mod.json'), 'utf8'));
 
 if (packageJson.version !== manifest.version) {
     throw new Error(`package.json 与 mod.json 版本不一致：${packageJson.version} / ${manifest.version}`);
@@ -29,7 +30,7 @@ const packagedManifest = {
 const posixPath = (filePath) => filePath.split(path.sep).join('/');
 
 const walkFiles = (relativeDirectory) => {
-    const directory = path.join(projectRoot, relativeDirectory);
+    const directory = path.join(modRoot, relativeDirectory);
     const result = [];
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
         const relative = path.join(relativeDirectory, entry.name);
@@ -55,7 +56,7 @@ const files = [
 ].sort();
 
 for (const file of files) {
-    const fullPath = path.join(projectRoot, file);
+    const fullPath = path.join(modRoot, file);
     if (!existsSync(fullPath) || !statSync(fullPath).isFile()) {
         throw new Error(`缺少打包所需文件：${file}`);
     }
@@ -170,7 +171,7 @@ const entries = files
     .filter((name) => name !== 'client.mjs' && name !== 'main.cjs')
     .map((name) => ({
         name,
-        data: readFileSync(path.join(projectRoot, name)),
+        data: readFileSync(path.join(modRoot, name)),
     }));
 entries.push(
     {
@@ -179,11 +180,11 @@ entries.push(
     },
     {
         name: clientEntry,
-        data: readFileSync(path.join(projectRoot, 'client.mjs')),
+        data: readFileSync(path.join(modRoot, 'client.mjs')),
     },
     {
         name: mainEntry,
-        data: readFileSync(path.join(projectRoot, 'main.cjs')),
+        data: readFileSync(path.join(modRoot, 'main.cjs')),
     },
 );
 entries.sort((left, right) => left.name.localeCompare(right.name));
